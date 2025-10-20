@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>הרב זקס - חלון להגות יהודית - Mind-Map Standalone</title>
+<link href="https://fonts.googleapis.com/css2?family=Alef:wght=400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --gap-between-mods-d2:40px;
+    --font:'Alef', system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+    --bg:#ffffff; --ink:#0f172a;
+
+    --chip-h:48px; 
+    --gap-x:36px;           
+    --gap-x-d01:100px;      /* רווח אופקי מיוחד בין עומק 0 לעומק 1 */
+    --gap-y:40px; 
+    --gap-rootcat:22px;     /* עומק 1 */
+    --gap-d3:22px;          /* עומק 3 */
+    --gap-d4:22px;          /* עומק 4 */
+    --gap-cat:22px;         /* עומק 2 */
+    --gap-item:6px;         /* עומק 3+ */
+
+    --r:9999px; 
+    --shadow:0 8px 22px rgba(0,0,0,.10);
+    --edge:#C5CBD8; 
+    --toggle:#fe0100;
+
+    --anim-dur:.60s; 
+    --anim-ease:ease-in-out;
+    --fit-margin:32;
+  }
+
+  *{box-sizing:border-box}
+  html, body, button, input, select, textarea, .chip, .zoombar, .zoombar button, .pct, .label { font-family: var(--font) !important; }
+  html,body{height:auto;min-height:100%; overflow-x:hidden}
+  body{margin:0;background:var(--bg);color:var(--ink);} 
+  .wrap{padding:12px; width:100%; max-width:none; margin:0 auto; overflow:visible}
+
+  /* זום־בר */
+  .zoombar{
+    position:sticky; top:8px; inset-inline:0; display:flex; justify-content:center; align-items:center; gap:6px; z-index:3;
+    background:rgba(255,255,255,.85); backdrop-filter:saturate(180%) blur(10px);
+    padding:10px 12px; margin:0 auto 16px; width:max-content; border-radius:14px; 
+    border:1px solid rgba(15,23,42,.06); box-shadow:0 8px 24px rgba(0,0,0,.10)
+  }
+  .zoombar button{
+    border:1px solid rgba(15,23,42,.08); border-radius:12px; height:36px; padding:0 12px; font-weight:800; cursor:pointer; 
+    background:linear-gradient(180deg,#ffffff,#f7f7f9); box-shadow:0 4px 12px rgba(0,0,0,.08);
+    display:inline-flex; align-items:center; justify-content:center; gap:8px; 
+    transition:transform .12s ease, box-shadow .12s ease, background .12s ease
+  }
+  .zoombar button:hover{box-shadow:0 8px 18px rgba(0,0,0,.12)}
+  .zoombar button:active{transform:translateY(1px)}
+  .zoombar button:focus-visible{outline:3px solid rgba(59,130,246,.5); outline-offset:2px}
+  .zoombar .pct{
+    min-width:72px; text-align:center; border-radius:9999px; background:#f3f4f6; border:1px solid rgba(15,23,42,.08); 
+    height:36px; display:inline-flex; align-items:center; justify-content:center
+  }
+  #zoomIn,#zoomOut{width:36px; padding:0; border-radius:9999px}
+  #fitW{background:linear-gradient(180deg,#fafafa,#eeeeff);}
+  @media (max-width:680px){.zoombar{width:calc(100% - 24px); justify-content:space-between}}
+  .zoombar .pct{min-width:68px; text-align:center}
+
+  /* במה */
+  .viewport{position:relative; width:100%; height:auto; overflow:hidden; touch-action:none; cursor:grab; direction: rtl;}
+  .scroller{position:relative;}
+  .stage{position:relative; min-height:380px; min-width:0; transform-origin: top right; opacity:0}
+  .chips{position:absolute; inset:0; z-index:1}
+  svg{position:absolute; inset:0; width:100%; height:100%; overflow:visible; z-index:0}
+
+  /* Capsules */
+  .chip{
+    position:absolute; display:inline-flex; align-items:center; flex-direction:row-reverse; 
+    height:var(--chip-h); padding:0 16px; border-radius:var(--r);
+    line-height:1; white-space:nowrap; box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.6);
+    direction: rtl; text-align:right; font-weight:700; gap:14px;
+    background: var(--chip-bg, #ffffff); color:#0f172a;
+    cursor:pointer;
+  }
+  .chip[data-kind="root"]{font-weight:800}
+  .label{pointer-events:none; direction: rtl; text-align: right}
+
+  /* Toggle */
+  .toggle{position:relative; width:28px;height:28px;border-radius:50%;flex:0 0 auto;background:var(--toggle); cursor:pointer; border:0}
+  .toggle .bar{position:absolute; left:50%; top:50%; width:14px; height:2px; background:#fff; border-radius:2px; transform:translate(-50%,-50%); transition: opacity var(--anim-dur) var(--anim-ease)}
+  .toggle .bar.v{transform:translate(-50%,-50%) rotate(90deg); transition: opacity var(--anim-dur) var(--anim-ease)}
+  .chip[aria-expanded="true"] .toggle .bar.v{opacity:0}
+
+  .edge{fill:none; stroke:var(--edge); stroke-width:2; stroke-linecap:round}
+
+  /* Fades */
+  .fade-enter{ opacity:0.001 }
+  .fade-enter.fade-active{ opacity:1; transition: opacity var(--anim-dur) var(--anim-ease) }
+  .fade-exit{ opacity:1 }
+  .fade-exit.fade-active{ opacity:0; transition: opacity var(--anim-dur) var(--anim-ease) }
+
+  @media (prefers-reduced-motion: reduce){
+    .fade-enter.fade-active,.fade-exit.fade-active{transition:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="zoombar" aria-label="Zoom controls">
+    <button id="fitW" title="התאם לרוחב">↔︎ התאמה</button>
+    <button id="zoomOut" title="Zoom out">−</button>
+    <button id="zoomPct" class="pct" title="100%">100%</button>
+    <button id="zoomIn" title="Zoom in">+</button>
+    <button id="expandAll" title="פתח הכל">פתח־הכל</button>
+    <button id="collapseAll" title="סגור הכל">סגור־הכל</button>
+  </div>
+
+  <div id="viewport" class="viewport">
+    <div id="scroller" class="scroller">
+      <div id="app" class="stage">
+        <svg id="edges" aria-hidden="true"></svg>
+        <div id="chips" class="chips"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script id="mindmap-data" type="application/json">
+{
+  "dir": "rtl",
+  "flow": "rtl",
+  "root": {
+    "label": "הרב זקס - חלון להגות יהודית",
+    "children": [
+      {"label":"0 - ברוכים הבאים","children":[
+        {"label":"מפת למידה"},
+        {"label":"סילבוס"},
+        {"label":"למה הרב זקס? למה עכשיו?"},
+        {"label":"ברכת נשיא המדינה"}
+      ]},
+      {"label":"1 - ביוגרפיה","children":[
+        {"label":"רקע ביוגרפי והשפעתו על הגות הרב זקס"},
+        {"label":"מנהיגות ומורשת הרב זקס"},
+        {"label":"מבוא להגות הרב זקס"},
+        {"label":"מה למדנו?","children":[
+          {"label":"חקר ביוגרפי"},
+          {"label":"עיצוב תפיסת עולם"},
+          {"label":"מודל מנהיגותי"},
+          {"label":"התבוננות מחודשת בזהות יהודית ומנהיגות במאה ה-21"}
+        ]}
+      ]},
+      {"label":"2 - יסודות פילוסופיים","children":[
+        {"label":"מבוא לפילוסופיה יהודית"},
+        {"label":"חקר האחריות והמחשבה היהודית"},
+        {"label":"כשלון הנאורות"},
+        {"label":"מסורת בעידן לא מסורתי"},
+        {"label":"מה למדנו?","children":[
+          {"label":"הגדרת הפילוסופיה היהודית, התפתחותה ההיסטורית והאינטלקטואלית, ומיקומו של הרב יונתן זקס בהקשר הפילוסופי־יהודי העכשווי"},
+          {"label":"האחריות כמסגרת אתית"},
+          {"label":"בין מסורת למודרניות"},
+          {"label":"הביקורת על הנאורות"},
+          {"label":"המחשבה היהודית ככלי פעיל"}
+        ]}
+      ]},
+      {"label":"3 - המתודה הפרשנית","children":[
+        {"label":"מבוא לפרשנות עפ\"י הרב זקס"},
+        {"label":"מרבנות לפילוסופיה"},
+        {"label":"פרופ' חנוך בן פזי על אתגרי הפרשנות הטקסטואלית"},
+        {"label":"גישה פרשנית לטקסטים קשים"},
+        {"label":"חומר קריאה: לא בשם האל"},
+        {"label":"מה למדנו?","children":[
+          {"label":"סינתזה דיסציפלינרית"},
+          {"label":"פרשנות אחראית"},
+          {"label":"איזון נאמנות/רלוונטיות"},
+          {"label":"בנייה מתוך אתגר"}
+        ]}
+      ]},
+      {"label":"4 - מטקסט לדיאלוג","children":[
+        {"label":"פרופ' יונתן רינהולד על חזונו של הרב זקס"},
+        {"label":"דיאלוג בין אמונה וחברה"},
+        {"label":"השפעת רוזנצוויג"},
+        {"label":"מסורת בעידן לא מסורתי"},
+        {"label":"תורה וחכמה היהדות והעולם"},
+        {"label":"מה למדנו?","children":[
+          {"label":"דיאלוג אמונה–חברה"},
+          {"label":"שמירת מסורת בעידן מודרני"},
+          {"label":"תורה וחכמה"},
+          {"label":"יסודות פילוסופיים"}
+        ]}
+      ]},
+      {"label":"5 - מדע, מודרניות ומנהיגות","children":[
+        {"label":"מודרניות וחברה"},
+        {"label":"מודרניות ומנהיגות בחברה"},
+        {"label":"מאמר - בלשון העתיד"},
+        {"label":"תפקיד הרב הראשי של אנגליה"},
+        {"label":"לורד דוד וולפסון על מורשת והשפעה"},
+        {"label":"מאמר: חלומות ומציאות - שיחה עם עמוס עוז"},
+        {"label":"מדע ודת"},
+        {"label":"מדע אמונה וקיימות - פרופ' אריה צבן"},
+        {"label":"מה למדנו?","children":[
+          {"label":"יישומים במדע וחברה"},
+          {"label":"השפעה על מוסדות"},
+          {"label":"חשיבה ביקורתית"},
+          {"label":"תרומה לשיח מדע–דת"}
+        ]}
+      ]},
+      {"label":"6 - מורשת חיה","children":[
+        {"label":"מורשת הרב זקס והשפעותיה"},
+        {"label":"פרופ׳ אדם פרזינגר"},
+        {"label":"הרב דניאל אפשטיין"},
+        {"label":"ד״ר חיים נריה"},
+        {"label":"ג׳ואנה בן הרוש"},
+        {"label":"ג׳ואנה גרינווי"},
+        {"label":"מאמר: רדיקלית אז, רדיקלית עכשיו"},
+        {"label":"מה למדנו?","children":[
+          {"label":"הרב זקס כתרבות"},
+          {"label":"חדירת רעיונותיו"},
+          {"label":"תרומת הארכיון"},
+          {"label":"השפעה על חינוך וזהות"},
+          {"label":"מסורת ככוח להתחדשות"}
+        ]}
+      ]},
+      {"label":"7 - סיכום","children":[
+        {"label":"חלון לערכים, זהות ומנהיגות"},
+        {"label":"פרויקט מסכם"}
+      ]}
+    ]
+  }
+}
+</script>
+
+<script>
+(function(){
+  /* ----- נתונים ----- */
+  let data; 
+  try{ data = JSON.parse(document.getElementById('mindmap-data').textContent); }
+  catch(e){ 
+    console.error('Mindmap JSON parse error:', e); 
+    // אם יש שגיאת JSON, נשתמש בנתוני בסיס במקום אובייקט השגיאה כדי לא לשבור את הלוגיקה
+    data = {"dir":"rtl","flow":"rtl","root":{"label":"שגיאת נתונים - נא לבדוק JSON","children":[]}}; 
+  }
+
+  const DIR = (data.dir||'rtl'); document.documentElement.setAttribute('dir', DIR);
+  const FLOW = (data.flow||'rtl');
+
+  const viewport = document.getElementById('viewport');
+  const stage = document.getElementById('app');
+  const scroller = document.getElementById('scroller');
+  const chipLayer = document.getElementById('chips');
+  const edgeLayer = document.getElementById('edges');
+
+  /* ----- מצב זום ו-Fit ----- */
+  let mode = 'fitW';         
+  let userScale = 1;
+  let lockedFit = 1;         
+  let pinchStartDist = 0, pinchStartScale = 1;
+  let zoomFrozen = false;
+  let didInitialFitAll = false; 
+
+  if(FLOW==='ltr'){ stage.style.transformOrigin = 'top left'; stage.style.left='0'; stage.style.right=''; }
+  else { stage.style.transformOrigin = 'top right'; stage.style.right='0'; stage.style.left=''; }
+  stage.style.top='0'; stage.style.position='absolute';
+
+  /* ----- קבועים מ-CSS ----- */
+  const CSS = getComputedStyle(document.documentElement);
+  const CHIP_H  = parseFloat(CSS.getPropertyValue('--chip-h'))   || 48;
+  const GAP_X   = parseFloat(CSS.getPropertyValue('--gap-x'))    || 36; 
+  const GAP_Y   = parseFloat(CSS.getPropertyValue('--gap-y'))    || 40;
+  const GAP_BETWEEN_MODS_D2 = parseFloat(CSS.getPropertyValue('--gap-between-mods-d2')) || 20;
+  const GAP_ROOTCAT = parseFloat(CSS.getPropertyValue('--gap-rootcat')) || 22;
+  const GAP_CAT = parseFloat(CSS.getPropertyValue('--gap-cat'))  || 22;
+  const GAP_ITEM= parseFloat(CSS.getPropertyValue('--gap-item')) || 6;
+  const GAP_X_D01 = parseFloat(CSS.getPropertyValue('--gap-x-d01')) || GAP_X; 
+  const GAP_D3 = parseFloat(CSS.getPropertyValue('--gap-d3')) || GAP_ITEM;
+  const GAP_D4 = parseFloat(CSS.getPropertyValue('--gap-d4')) || GAP_ITEM;
+
+  const DEPTH_COLORS = {0:'#F8E8FF', 1:'#EBDCF8', 2:'#D4D2E6', 3:'#D7F6E4', 4:'#50E38A'};
+
+  /* ----- בניית עץ ----- */
+  function build(raw, depth=0, parent=null, idxInParent=0){
+    const defaultCollapsed = depth === 0 ? false : true;
+    const node = { 
+      label: raw.label, depth, parent, 
+      collapsed: (typeof raw.collapsed==='boolean' ? raw.collapsed : defaultCollapsed),
+      x:0,y:0,width:0,height:CHIP_H, el:null, id: Math.random().toString(36).slice(2), _subH:0, 
+      children: [], gapOverride: (typeof raw.gap==='number'? raw.gap : null),
+      idx: idxInParent
+    };
+    (raw.children||[]).forEach((ch,i)=> node.children.push(build(ch, depth+1, node, i)));
+    return node;
+  }
+  const root = build(data.root, 0, null);
+
+  /* ----- DOM לקפסולות ----- */
+  function ensureChip(node){
+    if(node.el) return;
+    const el = document.createElement('div'); el.className = 'chip';
+    el.dataset.kind = node.depth===0 ? 'root' : (node.children.length? 'cat':'leaf');
+    const label = document.createElement('span'); label.className='label'; label.textContent=node.label; el.appendChild(label);
+    if(node.children.length){
+      const t = document.createElement('button');
+      t.className = 'toggle'; t.setAttribute('aria-label','פתח/סגור'); t.type='button';
+      t.innerHTML = '<i class="bar h"></i><i class="bar v"></i>';
+      el.appendChild(t);
+      el.setAttribute('aria-expanded', String(!node.collapsed));
+      t.addEventListener('click', ev => { ev.stopPropagation(); handleToggle(node); });
+      el.addEventListener('click', ev => {
+        if (ev.target.closest('.toggle')) return; 
+        handleToggle(node);
+      });
+      el.setAttribute('tabindex','0'); el.setAttribute('role','button');
+      el.addEventListener('keydown', ev=>{ if(ev.key==='Enter' || ev.key===' '){ ev.preventDefault(); handleToggle(node); } });
+    }
+    const base = DEPTH_COLORS[Math.min(node.depth,4)] || DEPTH_COLORS[4];
+    el.style.setProperty('--chip-bg', base);
+    chipLayer.appendChild(el); node.el=el;
+  }
+  (function collect(n){ ensureChip(n); n.children.forEach(collect); })(root);
+
+  /* ----- מדידות וגבהים ----- */
+  function measure(node){
+    node.el.style.left = '-10000px';
+    node.el.style.top = '-10000px';
+    const natural = Math.max(140, node.el.offsetWidth);
+    node.naturalWidth = natural;
+    node.width = natural;
+    node.children.forEach(measure);
+  }
+
+  function gapForDepth(depth){
+    if(depth>=4) return GAP_D4;
+    if(depth===3) return GAP_D3;
+    if(depth===2) return GAP_CAT;
+    if(depth===1) return GAP_ROOTCAT;
+    return GAP_Y;
+  }
+
+  function subHeight(node){
+    if(node.collapsed || node.children.length===0){ node._subH = node.height; return node._subH; }
+    let total = 0;
+    node.children.forEach((c,i)=>{
+      subHeight(c);
+      total += c._subH;
+      if(i>0){ total += (node.gapOverride != null) ? node.gapOverride : gapForDepth(c.depth); }
+      if(node.depth===0 && i<node.children.length-1){ total += GAP_BETWEEN_MODS_D2; }
+    });
+    node._subH = Math.max(node.height, total); return node._subH;
+  }
+
+  /* ----- עוגני עמודות ----- */
+  let DEPTH_ANCHORS = new Map();
+  function xForDepth(depth){ return DEPTH_ANCHORS.get(depth) || 0; }
+
+  function position(node, depth, top){
+    node.x = xForDepth(depth);
+    node.y = top + node._subH/2;  
+    if(!(node.collapsed) && node.children.length){
+      let cursor = top;
+      node.children.forEach((c,idx)=>{
+        position(c, depth+1, cursor);
+        cursor += c._subH + gapForDepth(c.depth);
+        if(node.depth===0 && idx < node.children.length-1){ cursor += GAP_BETWEEN_MODS_D2; }
+      });
+    }
+  }
+
+  function collectVisible(n, arr){ arr.push(n); if(!n.collapsed) n.children.forEach(ch=>collectVisible(ch, arr)); }
+  function computeBounds(nodes){
+    let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+    nodes.forEach(n=>{
+      const left  = (FLOW==='rtl' ? n.x - n.width : n.x);
+      const right = (FLOW==='rtl' ? n.x : n.x + n.width);
+      minX = Math.min(minX, left);
+      maxX = Math.max(maxX, right);
+      minY = Math.min(minY, n.y - n.height/2);
+      maxY = Math.max(maxY, n.y + n.height/2);
+    });
+    return { w:(maxX-minX), h:(maxY-minY), minX, maxX }; 
+  }
+
+  /* ----- Layout (תיקון ל-RTL) ----- */
+  let lastW = 0, lastH = 0, offsetX = 0, stageW = 0;
+  const edgeOf = new Map();
+
+  function layout(){
+    // 1) מדידה
+    measure(root);
+
+    // 2) עוגנים זמניים
+    subHeight(root); position(root,0,0);
+    let nodesTmp=[]; collectVisible(root, nodesTmp);
+
+    // 3) רוחב מקסימלי לכל עומק
+    const depthMaxW = new Map();
+    nodesTmp.forEach(n=>{ depthMaxW.set(n.depth, Math.max(depthMaxW.get(n.depth)||0, n.width||140)); });
+
+    // 4) חישוב עוגנים סופיים (ערכים שליליים עבור RTL)
+    DEPTH_ANCHORS = new Map(); DEPTH_ANCHORS.set(0, 0);
+    let acc=0; const maxDepthVis = nodesTmp.reduce((m,n)=>Math.max(m,n.depth),0);
+    for(let d=1; d<=maxDepthVis+1; d++){
+      const addGap = (d===1 ? GAP_X_D01 : GAP_X);
+      acc += (depthMaxW.get(d-1)||140) + addGap;
+      DEPTH_ANCHORS.set(d, (FLOW==='rtl' ? -acc : acc));
+    }
+
+    // 5) מיקום סופי
+    subHeight(root); position(root, 0, 0);
+    const nodes=[]; collectVisible(root, nodes);
+    const { w, h, minX, maxX } = computeBounds(nodes);
+
+    // 6) Fit ו"קיבוע" זום
+    const vpW = viewport.getBoundingClientRect().width;
+    const vpH = viewport.clientHeight || window.innerHeight;
+    const FIT_MARGIN = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fit-margin')) || 24;
+    const fitW = Math.min(1.0, (vpW - FIT_MARGIN) / Math.max(1, w));
+    const fitH = Math.min(1.0, (vpH - 24) / Math.max(1, h));
+    const baseFit = Math.min(fitW, fitH);
+    const maxDepthNow = nodes.reduce((m,n)=> Math.max(m, n.depth), 0);
+    let compactCap = 1.0; if(maxDepthNow<=1) compactCap=0.75; else if(maxDepthNow===2) compactCap=0.88;
+
+    if (!didInitialFitAll){
+      lockedFit = Math.max(0.2, Math.min(baseFit, compactCap));
+      didInitialFitAll = true;
+    } else {
+      lockedFit = Math.max(0.2, Math.min(fitW, compactCap));
+    }
+
+    if (!zoomFrozen) {
+      userScale = lockedFit; 
+      mode = 'free';         
+      zoomFrozen = true;
+    }
+
+    const DEFAULT_PAD = 40;
+    const sNow = (mode==='fitW') ? lockedFit : userScale;
+    
+    if(FLOW==='rtl'){
+      // offsetX הוא המרווח מימין (השורש)
+      const desiredPad = Math.max(DEFAULT_PAD, Math.floor((viewport.clientWidth/sNow - w)/2) + DEFAULT_PAD/2);
+      offsetX = desiredPad; 
+      stageW = w + desiredPad*2;
+    } else {
+      // LTR
+      const desiredPad = Math.max(DEFAULT_PAD, Math.floor((viewport.clientWidth/sNow - w)/2) + DEFAULT_PAD/2);
+      offsetX = -minX + desiredPad; // דוחף את הכל ימינה
+      stageW  = w + desiredPad*2;
+    }
+
+    lastW = stageW; lastH = h;
+    stage.style.width  = Math.ceil(stageW) + 'px';
+    stage.style.height = Math.ceil(h) + 'px';
+
+    // 7) מיקום קפסולות
+    nodes.forEach(n=>{
+      const top = n.y - n.height/2;
+      
+      if(FLOW==='rtl'){
+        // נ.ח. (0) נמצא ב-stage.right (0)
+        // rightUnits = padding ימני (offsetX) + |n.x| (המרחק מהשורש)
+        const rightUnits = offsetX + Math.abs(n.x); 
+        n.el.style.left = '';
+        n.el.style.right = rightUnits + 'px';
+      } else {
+        // LTR
+        const leftUnits = offsetX + n.x;
+        n.el.style.right = '';
+        n.el.style.left  = leftUnits + 'px';
+      }
+      
+      n.el.style.top   = top + 'px';
+      if(n.children.length){ n.el.setAttribute('aria-expanded', String(!n.collapsed)); }
+    });
+
+    // 8) קווים (תיקון ל-RTL)
+    edgeOf.clear(); edgeLayer.textContent='';
+    (function draw(n){ if(n.collapsed) return; n.children.forEach(ch=>{
+      const PAD_PARENT=6, PAD_CHILD=0;
+      const p1y = n.y, p2y = ch.y;
+
+      if(FLOW==='rtl'){
+        // הקו יוצא מהצד השמאלי של האב ונכנס לצד הימני של הבן
+        const parentRightAnchor = offsetX + Math.abs(n.x);
+        const childRightAnchor = offsetX + Math.abs(ch.x);
+        
+        const p1x = parentRightAnchor - n.width + PAD_PARENT; // קצה שמאלי של האב
+        const p2x = childRightAnchor - PAD_CHILD; // קצה ימני של הבן
+        
+        const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+        const dx=Math.abs(p2x-p1x)*.45;
+        const c1x = p1x - dx; // שליטה שמאלה מהאב
+        const c2x = p2x + dx; // שליטה ימינה מהבן
+        path.setAttribute('class','edge');
+        path.setAttribute('d', `M ${p1x} ${p1y} C ${c1x} ${p1y}, ${c2x} ${p2y}, ${p2x} ${p2y}`);
+        edgeOf.set(ch.id, path); edgeLayer.appendChild(path);
+      } else {
+        // LTR logic (original)
+        const p1x = offsetX + n.x + n.width - PAD_PARENT; 
+        const p2x = offsetX + ch.x + PAD_CHILD;
+        const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+        const dx=Math.abs(p2x-p1x)*.45, c1x=p1x+dx, c2x=p2x-dx;
+        path.setAttribute('class','edge');
+        path.setAttribute('d', `M ${p1x} ${p1y} C ${c1x} ${p1y}, ${c2x} ${p2y}, ${p2x} ${p2y}`);
+        edgeOf.set(ch.id, path); edgeLayer.appendChild(path);
+      }
+      draw(ch);
+    }); })(root);
+
+    applyZoom();
+    stage.style.opacity='1';
+  }
+
+  /* ----- Toggle & Zoom & Pan (ללא שינויים מהותיים) ----- */
+
+  function collapseDeep(n){ n.collapsed = true; n.children.forEach(c=>collapseDeep(c)); }
+  function animateClose(node, done){
+    const list=[]; function collectDesc(n){ if(!n || n.collapsed) return; list.push(n); n.children.forEach(collectDesc); }
+    node.children.forEach(collectDesc);
+    const dur = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--anim-dur'))*1000+20;
+    list.forEach(n=>{
+      if(n.el){ n.el.classList.add('fade-exit'); requestAnimationFrame(()=> n.el.classList.add('fade-active')); setTimeout(()=> n.el.classList.remove('fade-exit','fade-active'), dur); }
+      const edge = edgeOf.get(n.id); if(edge){ edge.classList.add('fade-exit'); requestAnimationFrame(()=> edge.classList.add('fade-active')); setTimeout(()=> edge.classList.remove('fade-exit','fade-active'), dur); }
+    });
+    setTimeout(done, dur);
+  }
+  function handleToggle(n){ 
+    if(!n.children.length) return;
+    if(n.collapsed){ 
+      n.collapsed=false; 
+      if(n.el) n.el.setAttribute('aria-expanded','true'); 
+      layout(); 
+    } else { 
+      if(n.el) n.el.setAttribute('aria-expanded','false'); 
+      animateClose(n, ()=>{ collapseDeep(n); layout(); }); 
+    } 
+  }
+
+
+  function applyZoom(){
+    const s = (mode==='fitW') ? lockedFit : userScale;
+    stage.style.transform = `scale(${s})`;
+    const pct = document.getElementById('zoomPct'); if(pct) pct.textContent = Math.round(s*100)+"%";
+    
+    if(lastW && lastH){
+      const wpx = Math.ceil(stageW * s);
+      scroller.style.width  = wpx + 'px';
+      scroller.style.height = Math.ceil(lastH * s) + 'px';
+    }
+
+    const tol = 2;
+    let needX = (scroller.offsetWidth - viewport.clientWidth) > tol;
+    let needY = (scroller.offsetHeight - viewport.clientHeight) > tol;
+    
+    if(mode==='fitW'){
+      needX = false;
+      if(lastH && (lastH * Math.max(lockedFit, 0.0001) <= viewport.clientHeight - tol)) needY = false;
+    }
+
+    viewport.style.overflowX = needX ? 'auto' : 'hidden';
+    viewport.style.overflowY = needY ? 'auto' : 'hidden';
+    viewport.style.cursor    = (needX || needY) ? 'grab' : 'auto';
+    
+    // אם יש צורך בגלילה אופקית (NeedX), גלול אוטומטית לימין (בגלל RTL)
+    if(FLOW==='rtl' && needX && !isPanning && scroller.scrollWidth > viewport.clientWidth){
+      viewport.scrollLeft = scroller.scrollWidth; // גלילה אוטומטית לימין
+    }
+  }
+
+  const clamp = (v,min,max)=> Math.max(min, Math.min(max, v));
+  const currentScale = ()=> (mode==='fitW' ? lockedFit : userScale);
+
+  document.getElementById('zoomIn').addEventListener('click', ()=>{
+    const base = (mode==='fitW') ? lockedFit : userScale;
+    mode='free'; userScale = clamp(base + 0.10, 0.2, 3);
+    zoomFrozen = true; 
+    applyZoom();
+  });
+  document.getElementById('zoomOut').addEventListener('click', ()=>{
+    const base = (mode==='fitW') ? lockedFit : userScale;
+    mode='free'; userScale = clamp(base - 0.10, 0.2, 3);
+    zoomFrozen = true;
+    applyZoom();
+  });
+  document.getElementById('zoomPct').addEventListener('click', ()=>{
+    mode='free'; userScale=1; zoomFrozen = true; applyZoom();
+  });
+  document.getElementById('fitW').addEventListener('click', ()=>{
+    zoomFrozen = false;     
+    mode='fitW';
+    layout();               
+  });
+
+  function canPan(){
+    const tol = 2;
+    let needX = (scroller.offsetWidth - viewport.clientWidth) > tol;
+    let needY = (scroller.offsetHeight - viewport.clientHeight) > tol;
+    if(mode==='fitW'){
+      needX = false;
+      if(lastH && (lastH * Math.max(lockedFit, 0.0001) <= viewport.clientHeight - tol)) needY = false;
+    }
+    return needX || needY;
+  }
+  let isPanning=false, panPending=false, startX=0, startY=0, startScrollL=0, startScrollT=0;
+  viewport.addEventListener('pointerdown', e=>{
+    if(e.button!==0) return;
+    if(e.target.closest('.zoombar') || e.target.closest('.toggle') || e.target.closest('.chip')) return;
+    if(!canPan()) return; 
+    panPending=true; isPanning=false; startX=e.clientX; startY=e.clientY; startScrollL=viewport.scrollLeft; startScrollT=viewport.scrollTop; 
+  });
+  viewport.addEventListener('pointermove', e=>{
+    if(!(panPending||isPanning)) return; 
+    const dx=e.clientX-startX, dy=e.clientY-startY; 
+    if(!isPanning){ if(Math.abs(dx)+Math.abs(dy)<4) return; isPanning=true; try{viewport.setPointerCapture(e.pointerId);}catch(_){} viewport.style.cursor='grabbing'; } 
+    viewport.scrollLeft=startScrollL-dx; viewport.scrollTop=startScrollT-dy; 
+  });
+  function endPan(){ panPending=false; isPanning=false; viewport.style.cursor=(canPan()? 'grab':'auto'); }
+  viewport.addEventListener('pointerup', endPan); viewport.addEventListener('pointercancel', endPan); viewport.addEventListener('pointerleave', endPan);
+
+  viewport.addEventListener('touchstart', e=>{ 
+    if(e.target.closest('.zoombar')||e.target.closest('.toggle')||e.target.closest('.chip')) return; 
+    if(e.touches.length===2){ 
+      pinchStartDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); 
+      pinchStartScale = currentScale(); mode='free'; zoomFrozen = true;
+    } 
+  }, {passive:true});
+  viewport.addEventListener('touchmove', e=>{ 
+    if(e.target.closest('.zoombar')||e.target.closest('.toggle')||e.target.closest('.chip')) return; 
+    if(e.touches.length===2 && pinchStartDist>0){ 
+      e.preventDefault(); 
+      const dist=Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); 
+      userScale=clamp(pinchStartScale * (dist / pinchStartDist), 0.2, 3); 
+      applyZoom(); 
+    } 
+  }, {passive:false});
+  viewport.addEventListener('touchend', e=>{ if(e.touches.length<2){ pinchStartDist=0; } });
+
+  viewport.addEventListener('wheel', e=>{
+    if(e.target.closest('.zoombar')||e.target.closest('.toggle')||e.target.closest('.chip')) return;
+    if(!e.ctrlKey) return;
+    e.preventDefault();
+    mode='free'; zoomFrozen = true;
+    const s = currentScale();
+    userScale = clamp(s * Math.exp(-e.deltaY/500), 0.2, 3);
+    applyZoom();
+  }, {passive:false});
+
+  document.getElementById('expandAll').addEventListener('click', ()=>{ (function open(n){ n.collapsed=false; n.children.forEach(open); })(root); layout(); });
+  document.getElementById('collapseAll').addEventListener('click', ()=>{ (function close(n){ if(n!==root) n.collapsed=true; n.children.forEach(close); })(root); mode='free'; zoomFrozen = true; layout(); });
+
+  /* ----- גודל הבמה ----- */
+  function sizeViewport(){ const rect = viewport.getBoundingClientRect(); const avail = window.innerHeight - rect.top - 16; viewport.style.height = Math.max(320, Math.floor(avail)) + 'px'; }
+  sizeViewport(); 
+  layout();
+
+  // רנדר מחדש אחרי טעינת הפונטים
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(()=>{ layout(); });
+    document.fonts.addEventListener?.('loadingdone', ()=> { layout(); });
+  }
+  window.addEventListener('resize', ()=>{ sizeViewport(); layout(); });
+})();
+</script>
+</body>
+</html>
